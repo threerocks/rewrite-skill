@@ -3,3 +3,15 @@
 node_modules/
 __pycache__/
 *.pyc
+
+# Local workspace drafts, assets, covers, archives & symlinks
+/*.zh-CN.md
+/*.audit.md
+/*.diff.md
+/*.zh-CN.html
+/*.png
+/*.zip
+/assets/
+/*-covers/
+/article-preface
+

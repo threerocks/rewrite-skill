@@ -1,10 +1,10 @@
 ---
 name: polyglot-rewriter
 description: >-
-  无字数限制的深度文本改写、反 AI 检测（过朱雀/降 AIGC 率）与多语言母语化创译技能。适用于文章、论文、书籍/网文章节与社交媒体帖子的高独创性改写、
-  降重防抄袭与反 AIGC 检测，支持直接粘贴文本或处理本地 .md/.txt 文件，支持全模式显式改动对比，并支持将内容转换为英语、日语、繁体中文、
-  简体中文及其他语种的地道母语表达（常用词、固定搭配与文化语境适配，消除翻译腔与 AI 腔）。触发词：改写、降重、去抄袭、洗稿重构、换一种说法、
-  过朱雀、降 AIGC 率、过知网 AIGC、去 AI 率、反 AI 检测、标红段落修复、改动对比、多语言改写、改写成英文/日文/繁体中文、本地化创译、polyglot-rewriter。
+  无字数限制的深度文本改写、反 AI 检测（过朱雀/降 AIGC 率）、跨语种防搬运原创二创与多语言母语化创译技能。适用于文章、论文、书籍/网文章节与社交媒体帖子的高独创性改写、
+  降重防抄袭、X/公众号跨语种防搬运重构（含多源合成、Quote 引用短评与向量预检）及反 AIGC 检测，支持直接粘贴文本或处理本地 .md/.txt 文件，支持全模式显式改动对比，
+  并支持将内容转换为英语、日语、繁体中文、简体中文及其他语种的地道母语表达。触发词：改写、降重、去抄袭、洗稿重构、换一种说法、防搬运、搬运改造、原创二创、多源合成、
+  拆解这篇英文、Quote短评、过朱雀、降 AIGC 率、过知网 AIGC、去 AI 率、反 AI 检测、标红段落修复、改动对比、多语言改写、改写成英文/日文/繁体中文、本地化创译、polyglot-rewriter。
 ---
 
 # Polyglot Rewriter — 深度改写、反 AI 检测与多语言地道创译
@@ -21,18 +21,43 @@ description: >-
 
 | 参数 | 可选值 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
+| **创作模式 (`mode`)** | `faithful`（忠实改写/创译）/ `original`（防搬运原创二创）/ `quote`（轻量引用短评） | `faithful` | 社媒防搬运/X 原创奖励/多源合成自动路由至 `original`；仅快速分享热点且缺增量时路由至 `quote`（见 `references/anti-repost-guide.md`） |
 | **文体 (`genre`)** | `article` / `academic` / `book` / `social` | 自动识别 | 决定句式风格、信息密度与合规红线（见 `references/genres.md`） |
 | **改写强度 (`intensity`)** | `L1`（轻度润色）/ `L2`（深度重构）/ `L3`（彻底重写） | `L2` | 默认即可显著降低查重重合率（见 `references/rewrite-techniques.md`） |
 | **长度策略 (`length`)** | `shorten` / `keep` / `expand` | `keep` | 保持原篇幅（±15%），或按需精简/扩写 |
 | **语气 (`tone`)** | `auto` 或自定义（专业/口语/犀利/学术/故事感等） | `auto` | 自动跟随文体与目标平台语域 |
 | **目标语种 (`target_lang`)** | 同语种 / `en`（默认 `en-US`，可选 `en-GB`/`en-AU`/`en-JP`）/ `ja` / `zh-TW` / `zh-HK` / `zh-CN` / 任意其他语种 / 多语种列表 | 同语种 | 支持一次指定多个目标语种批量输出；英语未指定变体时默认美式 |
+| **个人增量与多源 (`personal_notes` / `sources`)** | 文本/本地文件列表 | 无 | `original` 模式下接收 2–3 篇多源信源与用户真实经历/观点/反方论据（绝不虚构） |
+| **跨语种防搬运预检 (`repost_check`)** | `auto` / `on` / `off` | `auto` | `original` 模式默认开启，调用 `scripts/repost_audit.py` 做规则扫描 + 跨语种向量矩阵检测 |
 | **反 AI 检测 (`anti_detect`)** | `off` / `safe` / `stealth` / `strong` / `patch` | `off` | 开启“过朱雀/降 AIGC 率”时按文体自动路由：`academic`→`safe`，其余→`stealth`（见 `references/anti-detect-guide.md`） |
 | **改动对比 (`show_diff`)** | `auto` / `on` / `off` | `auto` | **全 Skill 通用能力**：显式展示改了哪些内容；短文直接内嵌展示，长文/本地文件输出 `.diff.md` 对比报告 |
 | **输出形式 (`output_mode`)** | 成品 + 对比与改写说明（默认）/ 纯净成品 | 成品 + 对比与说明 | 本地文件输入时，默认写入新文件，绝不覆盖源文件 |
 
 ---
 
-## 2. 四步核心工作流（Pipeline）
+## 2A. 防搬运原创二创与引用短评工作流（`mode=original` / `mode=quote`）
+
+当用户目标是**把外文爆文改造成 X Article 原创内容奖励（Original Content Rewards）、公众号原创长文或防搬运社媒内容**时，**必须先阅读 [`references/anti-repost-guide.md`](references/anti-repost-guide.md)**：
+
+- **`mode=quote`（轻量引用短评）**：当仅有单篇外文且缺乏个人实战/多源增量时，直接输出 250–500 字“定调 + 3–5 条核心提炼 + 1 段独立补刀 + `@原作者` Quote 提示”，不发全文翻译。
+- **`mode=original`（防搬运深度二创 / 多源合成）**，严格走 5 步：
+  1. **素材剥壳与增量收集**：把 1 篇或多篇源素材拆解为无序事实卡片，**主动丢弃原文结构、开头钩子与原作者第一人称**；汇总用户 `personal_notes` 或第二/第三一手信源（论文/官方文档/核查报告/公开对比案例）。若用户未给个人经历，**严禁虚构**，改用多源交叉核验 + 批判修正 + 实操工具表补足 ≥ 40%–50% 独立增量。
+  2. **新骨架设计**：彻底打破原文章节顺序，按新逻辑（结论前置 / 多源正反核验 / 场景分流 / 痛点实操）重组大纲，并禁止“前 20% 导读 + 分割线 + 后 80% 全文翻译”拼盘。
+  3. **第一人称融合写作**：全篇采用当前作者视角（原作者退居第三人称信源），每节揉入批判修正、本土化替换与实用工具块；同步执行 `localization-guides.md` 去翻译腔，并可叠加 `anti-detect-guide.md` 去 AI 味。
+  4. **跨语种防搬运量化预检（必跑）**：调用内置脚本 `scripts/repost_audit.py`（Layer A 零依赖规则扫描 + Layer B 本地免费多语言向量矩阵 `fastembed` / `ollama bge-m3` / `sentence-transformers`）：
+     ```bash
+     uv run --python 3.12 --with fastembed python3 <skill_dir>/scripts/repost_audit.py \
+       --source <orig_file> \
+       --target <original_draft_file> \
+       --backend auto \
+       --report <audit_report_md>
+     ```
+     若返回 `NEEDS_RESTRUCTURE`（存在原图外链、搬运署名头、高匹配段占比超标或顺序对齐度 Spearman ρ 过高），**必须针对报告标红的段落定向重构并复测直到达标**。
+  5. **交付结果**：成品保存为 `<原文件名>.original.<lang>.<ext>`，并附 `<原文件名>.audit.md` 防搬运预检报告。
+
+---
+
+## 2B. 忠实改写与母语化创译工作流（`mode=faithful`，默认）
 
 执行改写任务时，严格按以下 4 步推进：
 
@@ -121,8 +146,8 @@ python3 <skill_dir>/scripts/humanize_noise.py \
 
 ## 3. 质量红线
 
-- **绝不篡改事实**：不编造不存在的数据、案例、出处或研究结论；不改变论文中的限定程度（hedging）；反 AI 模式下亦绝不通过篡改数据/人名/引用来拉高困惑度。
-- **绝不糊弄降重**：禁止仅靠替换 10% 近义词交差；同语种改写必须过脚本量化检测。
+- **绝不篡改事实，也绝不虚构个人经历**：不编造不存在的数据、案例、出处或研究结论；`mode=original` 下亦严禁为了凑增量而替用户编造虚假亲身经历或假收入数字；不改变论文中的限定程度（hedging）；反 AI 模式下亦绝不通过篡改数据/人名/引用来拉高困惑度。
+- **绝不糊弄降重或伪装原创**：同语种改写必须过 `diff_metrics.py` 量化检测；`mode=original` 必须过 `repost_audit.py` 跨语种防搬运预检，严禁“前 20% 导读 + 后 80% 原文翻译”拼盘或残留原图外链。
 - **绝不把正文改抽象**：反 AI 表层扰动必须走 `scripts/humanize_noise.py` 控量并保护安全区，严禁插入日韩文/零宽字符或破坏论文格式规范。
 - **绝不保留翻译腔**：跨语种改写不是“翻译软件输出”，必须像受过良好教育的目标语种母语作者重新写过一遍。
 - **绝不破坏原文件**：处理本地文件时一律输出到新路径。
